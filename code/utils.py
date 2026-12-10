@@ -1,8 +1,11 @@
 import torch
 import matplotlib.pyplot as plt
+from sklearn.metrics import confusion_matrix,accuracy_score,ConfusionMatrixDisplay
+import time
 
 
 def train(device, data_loader, model, optimizer, criterion):
+    start = time.time()
     model.train()
     running_loss, correct, total = 0.0, 0, 0
 
@@ -21,8 +24,9 @@ def train(device, data_loader, model, optimizer, criterion):
         correct += (predicted == labels).sum().item()
 
     acc = 100 * correct / total
+    iter_time = time.time() - start
 
-    return running_loss, acc
+    return running_loss, acc, iter_time
 
 
 def test_model(device, data_loader, model, criterion):
@@ -40,20 +44,53 @@ def test_model(device, data_loader, model, criterion):
             correct += (predicted == labels).sum().item()
 
     val_acc = 100 * correct / total
-    print(f"Validation Accuracy: {val_acc:.2f}%")
     return running_loss, val_acc
 
+def grouped_accuracy(device, data_loader, model):
+    model.eval()
+    out = {0:{'correct':0, 'total':0}, 1:{'correct':0, 'total':0}, 2:{'correct':0, 'total':0}, 3:{'correct':0, 'total':0}}
+    preds, labs = [], []
+    with torch.no_grad():
+        for images, labels in data_loader:
+            images, labels = images.to(device), labels.to(device)
+            outputs = model(images)
 
-def plot_train_loss(train, lbl):
+            _, predicted = torch.max(outputs, 1)
+            for pred, lab in zip(predicted, labels):
+              preds.append(pred.cpu())
+              labs.append(lab.cpu())
+              out[lab.item()]['total']  += 1
+              if pred == lab:
+                out[lab.item()]['correct'] += 1
+
+    conf = ConfusionMatrixDisplay(confusion_matrix(labs, preds), display_labels=list(data_loader.dataset.class_to_idx)).plot(cmap=plt.cm.Greens, xticks_rotation=45)
+
+    return out
+
+def build_optimizer(model_parameters, opt_name, lr, momentum=None, betas=None, weight_decay=1e-4):
+    if opt_name == "SGD":
+        return torch.optim.SGD(model_parameters, lr=lr, momentum=momentum, weight_decay=weight_decay)
+
+    elif opt_name == "Adam":
+        return torch.optim.Adam(model_parameters, lr=lr, betas=betas, weight_decay=weight_decay)
+
+    elif opt_name == "AdamW":
+        return torch.optim.AdamW(model_parameters, lr=lr, betas=betas, weight_decay=weight_decay)
+
+    else:
+        raise ValueError(f"Unknown optimizer: {opt_name}")
+
+
+def plot_train(loss, acc, lbl):
 	g = plt.figure()
-	plt.plot(train, label='Train')
-	# plt.plot(valid, label='Valid')
+	plt.plot(loss, label='Loss')
+	plt.plot(acc, label='Accuracy')
 	plt.xlabel("Epochs")
-	plt.ylabel(f"{lbl} Loss")
-	plt.title(f"{lbl} Loss Curve")
+	plt.ylabel(f"Loss/Accuracy")
+	plt.title(f"{lbl} Training Curve")
 	plt.legend()
 	plt.show()
-     
+
 def plot_train_acc(train, lbl):
 	g = plt.figure()
 	plt.plot(train, label='Train')
@@ -63,4 +100,4 @@ def plot_train_acc(train, lbl):
 	plt.title(f"{lbl} Accuracy Curve")
 	plt.legend()
 	plt.show()
-     
+

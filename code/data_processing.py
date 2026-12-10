@@ -9,7 +9,8 @@ from torchvision import transforms as T, datasets
 from torch.utils.data import DataLoader
 np.random.seed(7406)
 
-
+### Scratch file for experimenting with data image processing approaches
+ 
 def augment_image(image):
     image = Image.fromarray(np.uint8(image))
     image = ImageEnhance.Brightness(image).enhance(random.uniform(0.8, 1.2))  # Random brightness
@@ -38,8 +39,6 @@ def read_xy_from_dir(img_dir, size):
     Y = [{path: i for i,path in enumerate(os.listdir(img_dir))}[i] for i in Y_raw]
 
     return X, Y
-
-
 
 
 # Define transforms (grayscale for MRI)
